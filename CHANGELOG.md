@@ -13,6 +13,10 @@ This document follows the conventions laid out in [Keep a CHANGELOG][].
 
 ### Fixed
 
+- Fix a crash on free-threaded Python when several threads first convert a Python
+  error at the same time: the lazily imported `clr.interop` and `inspect` modules
+  were not thread-safe (#2757)
+
 ### Removed
 
 ## 3.2.1 - 2026-10-08
