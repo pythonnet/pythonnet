@@ -2,6 +2,7 @@
 
 """Test CLR bridge threading and GIL handling."""
 
+import subprocess
 import sys
 import threading
 import time
@@ -350,3 +351,18 @@ def test_concurrent_gc_collect_on_clr_cycles():
         return True
 
     assert all(_run_in_threads(churn, n_threads=8))
+
+
+@pytest.mark.skipif(_gil_enabled(), reason="Only meaningful on free-threaded Python (Py_GIL_DISABLED).")
+def test_concurrent_first_python_error_decode(filepath):
+    """Concurrent first use of Runtime.InteropModule, a Lazy<PyObject> of clr.interop.
+
+    It was created with isThreadSafe: false, so a thread that read it while another
+    was importing the module got InvalidOperationException ("ValueFactory attempted
+    to access the Value property of this instance"), which nothing caught: the
+    process died. Each run is a fresh process, since only the first use races.
+    """
+    script = filepath("first-mismatch-threads-fixture.py")
+    for _ in range(10):
+        result = subprocess.run([sys.executable, script], capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr

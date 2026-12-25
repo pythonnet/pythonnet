@@ -378,7 +378,11 @@ namespace Python.Runtime
         private static Lazy<PyObject> GetModuleLazy(string moduleName)
             => moduleName is null
                 ? throw new ArgumentNullException(nameof(moduleName))
-                : new Lazy<PyObject>(() => PyModule.Import(moduleName), isThreadSafe: false);
+                // PublicationOnly: without the GIL several threads can ask for the module at once (#2757).
+                // Each may import it, which is harmless, and the first result is kept. Unlike
+                // ExecutionAndPublication it takes no lock, so it cannot deadlock with the GIL or
+                // the import lock, and unlike isThreadSafe: false it never throws for a concurrent read.
+                : new Lazy<PyObject>(() => PyModule.Import(moduleName), LazyThreadSafetyMode.PublicationOnly);
 
         private static void SetPyMember(out PyObject obj, StolenReference value)
         {
